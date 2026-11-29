@@ -1,1 +1,39 @@
+name: Construir Gecko 1.0
 
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:bookworm
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar herramientas
+        run: apt-get update && apt-get install -y sudo unzip zip git ca-certificates gh
+
+      - name: Descomprimir proyecto
+        run: unzip -o ./*.zip
+
+      - name: Construir ISO
+        working-directory: gecko
+        run: |
+          chmod +x build.sh config/hooks/normal/*.chroot
+          ./build.sh
+
+      - name: Publicar ISO en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          gh release delete v1.0 --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create v1.0 gecko/Gecko-1.0-i386.iso \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Gecko 1.0" \
+            --notes "ISO de Gecko 1.0 (i386)"
